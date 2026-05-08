@@ -1,0 +1,1563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MotionBox 5 Tracks</title>
+
+  <style>
+    body {
+      margin: 0;
+      background: #050505;
+      color: white;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 1fr 300px;
+      gap: 20px;
+      padding: 24px;
+    }
+
+    .sequencer {
+      border: 3px solid #333;
+      background: #000;
+      padding: 16px;
+      min-height: 700px;
+      overflow-x: auto;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    .title {
+      font-size: 30px;
+      font-weight: 800;
+    }
+
+    .subtitle {
+      color: #aaa;
+      font-size: 14px;
+    }
+
+    .grid {
+      display: grid;
+      gap: 10px;
+      min-width: 900px;
+    }
+
+    .track {
+      display: grid;
+      grid-template-columns: 130px 75px repeat(var(--steps), 1fr) 28px;
+      gap: 3px;
+      align-items: center;
+    }
+
+    .track-label {
+      color: #bbb;
+      font-size: 14px;
+      text-align: right;
+      padding-right: 8px;
+      white-space: nowrap;
+    }
+
+    .track-label.locked-label {
+      color: #888;
+    }
+
+    .track-material {
+      background: #2a2a2a;
+      color: #aaa;
+      border: 1px solid #444;
+      border-radius: 3px;
+      font-size: 10px;
+      padding: 3px 2px;
+      cursor: pointer;
+      font-family: Arial, sans-serif;
+      width: 100%;
+      height: 24px;
+    }
+    .track-material:hover {
+      border-color: #85f6ff;
+    }
+    .track-material option {
+      background: #1a1a1a;
+      color: #ccc;
+    }
+
+    .clear-track-btn {
+      background: #2a2a2a;
+      border: 1px solid #444;
+      color: #999;
+      font-size: 10px;
+      width: 22px;
+      height: 22px;
+      border-radius: 3px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      margin: 0;
+      line-height: 1;
+      transition: all 0.1s;
+    }
+    .clear-track-btn:hover {
+      background: #e05050;
+      border-color: #e05050;
+      color: #fff;
+    }
+    .clear-track-placeholder {
+      width: 22px;
+    }
+
+    .cell {
+      height: 36px;
+      background: #363636;
+      border-radius: 2px;
+      position: relative;
+      cursor: pointer;
+      transition: background 0.05s;
+    }
+
+    .cell.locked {
+      cursor: not-allowed;
+      opacity: 0.75;
+    }
+
+    .cell.measure-start {
+      border-left: 4px solid #9b7045;
+    }
+
+    /* Per-track active colors */
+    .cell.active.track-0 {
+      background: #9cf7ff;
+      box-shadow: 0 0 9px rgba(156, 247, 255, 0.85);
+    }
+    .cell.active.track-1 {
+      background: #ff8a65;
+      box-shadow: 0 0 9px rgba(255, 138, 101, 0.7);
+    }
+    .cell.active.track-2 {
+      background: #4dd0e1;
+      box-shadow: 0 0 9px rgba(77, 208, 225, 0.7);
+    }
+    .cell.active.track-3 {
+      background: #ce93d8;
+      box-shadow: 0 0 9px rgba(206, 147, 216, 0.7);
+    }
+    .cell.active.track-4 {
+      background: #aed581;
+      box-shadow: 0 0 9px rgba(174, 213, 129, 0.7);
+    }
+
+    .cell.playhead {
+      outline: 3px solid #7b38ff;
+      z-index: 2;
+    }
+
+    .cell.just-hit {
+      filter: brightness(1.6);
+      transition: filter 0s;
+    }
+
+    .bottom-binary {
+      margin-top: 24px;
+      display: grid;
+      grid-template-columns: 130px repeat(var(--steps), 1fr);
+      gap: 3px;
+      align-items: center;
+      min-width: 900px;
+    }
+
+    .binary-label {
+      text-align: right;
+      color: #999;
+      padding-right: 8px;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .binary-cell {
+      height: 28px;
+      background: #1f1f1f;
+      color: #00c7d7;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      border-radius: 2px;
+      font-size: 13px;
+    }
+
+    .binary-cell.on {
+      background: #3b3b3b;
+      color: #8ff8ff;
+    }
+
+    .panel {
+      background: #101010;
+      border: 2px solid #333;
+      padding: 16px;
+      border-radius: 12px;
+      height: fit-content;
+    }
+
+    .panel h2 {
+      margin: 0 0 14px 0;
+      font-size: 22px;
+    }
+
+    button {
+      width: 100%;
+      padding: 12px;
+      margin-bottom: 12px;
+      background: #444;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #666;
+    }
+
+    label {
+      display: block;
+      margin-top: 16px;
+      margin-bottom: 6px;
+      color: #ccc;
+      font-size: 14px;
+    }
+
+    select,
+    input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 9px;
+      background: #333;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-size: 15px;
+    }
+
+    .tempo-row {
+      margin-top: 6px;
+      color: #85f6ff;
+      font-weight: 700;
+    }
+
+    .volume-group {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: 80px 1fr 30px;
+      gap: 6px;
+      align-items: center;
+      font-size: 12px;
+      color: #aaa;
+    }
+    .volume-group .vol-label { text-align: right; }
+    .volume-group input { width: 100%; }
+    .volume-group .vol-val { color: #85f6ff; font-weight: 600; }
+
+    .status {
+      margin-top: 16px;
+      padding: 12px;
+      background: #050505;
+      border: 1px solid #333;
+      border-radius: 8px;
+      font-size: 13px;
+      color: #85f6ff;
+      white-space: pre-wrap;
+      line-height: 1.45;
+    }
+
+    .rfid-banner {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-120px);
+      background: #1a0a2e;
+      border: 2px solid #ff6bff;
+      border-radius: 12px;
+      padding: 16px 32px;
+      z-index: 100;
+      text-align: center;
+      transition: transform 0.3s ease;
+      box-shadow: 0 0 30px rgba(255, 107, 255, 0.4);
+    }
+    .rfid-banner.show {
+      transform: translateX(-50%) translateY(0);
+    }
+    .rfid-banner .rfid-icon {
+      font-size: 28px;
+      margin-bottom: 4px;
+    }
+    .rfid-banner .rfid-uid {
+      font-size: 20px;
+      font-weight: 800;
+      color: #ff6bff;
+      letter-spacing: 2px;
+      font-family: 'Courier New', monospace;
+    }
+    .rfid-banner .rfid-type {
+      font-size: 12px;
+      color: #cc88ee;
+      margin-top: 4px;
+    }
+
+    .rfid-box {
+      margin-top: 12px;
+      padding: 10px;
+      background: #0d0618;
+      border: 1px solid #44286a;
+      border-radius: 8px;
+      font-size: 12px;
+      color: #aa88cc;
+      line-height: 1.5;
+    }
+    .rfid-box .rfid-box-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #ff6bff;
+      margin-bottom: 6px;
+    }
+    .rfid-box .rfid-box-uid {
+      font-size: 16px;
+      font-weight: 700;
+      color: #eeddff;
+      font-family: 'Courier New', monospace;
+      letter-spacing: 1.5px;
+    }
+    .rfid-box .rfid-box-empty {
+      color: #555;
+      font-style: italic;
+    }
+    .rfid-log {
+      margin-top: 8px;
+      max-height: 80px;
+      overflow-y: auto;
+      font-size: 11px;
+      color: #887aa0;
+    }
+    .rfid-log div {
+      padding: 2px 0;
+      border-bottom: 1px solid #1a1028;
+    }
+
+    .legend {
+      margin-top: 16px;
+      font-size: 13px;
+      color: #aaa;
+      line-height: 1.55;
+    }
+    .legend-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+
+    .locked-note {
+      margin-top: 12px;
+      padding: 10px;
+      background: #1b1b1b;
+      border: 1px solid #333;
+      border-radius: 8px;
+      color: #ccc;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app">
+    <div class="sequencer">
+      <div class="top-bar">
+        <div>
+          <div class="title">MotionBox</div>
+          <div class="subtitle">5-track motion music sequencer</div>
+        </div>
+        <div id="barInfo">4 measures</div>
+      </div>
+
+      <div id="grid" class="grid"></div>
+      <div id="binaryGrid"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Controls</h2>
+
+      <button id="connectBtn">Connect ESP32</button>
+      <button id="playBtn">▶ Play / Pause</button>
+      <button id="clearBtn">Clear Sensor Tracks</button>
+      <button id="demoMelodyBtn">Load Demo Melody</button>
+      <button id="downloadBtn" style="background:#2a6e4e">⬇ Download as WAV</button>
+
+      <label>Time Signature</label>
+      <select id="timeSig">
+        <option value="4/4">4/4</option>
+        <option value="6/8">6/8</option>
+      </select>
+
+      <label>Speed</label>
+      <input id="tempo" type="range" min="60" max="180" value="100" />
+      <div class="tempo-row"><span id="tempoValue">100</span> BPM</div>
+
+      <label>Track Volumes</label>
+      <div class="volume-group">
+        <span class="vol-label">Melody</span>
+        <input type="range" min="0" max="100" value="70" data-track="0">
+        <span class="vol-val" id="vol0">70</span>
+      </div>
+      <div class="volume-group">
+        <span class="vol-label">R Hand</span>
+        <input type="range" min="0" max="100" value="80" data-track="1">
+        <span class="vol-val" id="vol1">80</span>
+      </div>
+      <div class="volume-group">
+        <span class="vol-label">L Hand</span>
+        <input type="range" min="0" max="100" value="80" data-track="2">
+        <span class="vol-val" id="vol2">80</span>
+      </div>
+      <div class="volume-group">
+        <span class="vol-label">L Foot</span>
+        <input type="range" min="0" max="100" value="80" data-track="3">
+        <span class="vol-val" id="vol3">80</span>
+      </div>
+      <div class="volume-group">
+        <span class="vol-label">R Foot</span>
+        <input type="range" min="0" max="100" value="80" data-track="4">
+        <span class="vol-val" id="vol4">80</span>
+      </div>
+
+      <label>Audio Panner</label>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+        <span style="font-size:11px;color:#aaa">L</span>
+        <input type="range" id="panSlider" min="-100" max="100" value="0" style="flex:1">
+        <span style="font-size:11px;color:#aaa">R</span>
+      </div>
+      <div style="text-align:center;font-size:13px;color:#85f6ff;font-weight:700">
+        <span id="panLabel">Center</span>
+      </div>
+
+      <div class="legend">
+        <span class="legend-dot" style="background:#9cf7ff"></span>Melody — triangle synth (D pentatonic)<br/>
+        <span class="legend-dot" style="background:#ff8a65"></span>Right Hand — snare drum<br/>
+        <span class="legend-dot" style="background:#4dd0e1"></span>Left Hand — hi-hat<br/>
+        <span class="legend-dot" style="background:#ce93d8"></span>Left Foot — kick drum<br/>
+        <span class="legend-dot" style="background:#aed581"></span>Right Foot — bass tom<br/>
+        <span class="legend-dot" style="background:#ff6bff"></span>RFID Tags:<br/>
+        &nbsp;&nbsp;&nbsp;🏷️ <span style="color:#88ddff">Glass</span> — 04:81:E5:01:E0:49:03<br/>
+        &nbsp;&nbsp;&nbsp;🏷️ <span style="color:#c8a050">Wood</span> — 04:31:8D:01:A9:07:16<br/>
+        &nbsp;&nbsp;&nbsp;🏷️ <span style="color:#ccccee">Metal</span> — 04:31:9C:01:43:07:16
+      </div>
+
+      <div class="locked-note">
+        Melody track is locked — not editable by click or sensor. Use "Load Demo Melody" or import your own pattern.
+      </div>
+
+      <div id="status" class="status">Not connected.</div>
+
+      <div class="rfid-box">
+        <div class="rfid-box-title">🏷️ Last RFID Scan</div>
+        <div class="rfid-box-uid" id="rfidUID"><span class="rfid-box-empty">No card scanned</span></div>
+        <div id="rfidMeta"></div>
+        <div class="rfid-log" id="rfidLog"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="rfid-banner" id="rfidBanner">
+    <div class="rfid-icon">🏷️</div>
+    <div class="rfid-uid" id="rfidBannerUID">--</div>
+    <div class="rfid-type" id="rfidBannerType">--</div>
+  </div>
+
+  <script>
+    const gridEl = document.getElementById("grid");
+    const binaryGridEl = document.getElementById("binaryGrid");
+    const connectBtn = document.getElementById("connectBtn");
+    const playBtn = document.getElementById("playBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const demoMelodyBtn = document.getElementById("demoMelodyBtn");
+    const timeSigEl = document.getElementById("timeSig");
+    const tempoEl = document.getElementById("tempo");
+    const tempoValueEl = document.getElementById("tempoValue");
+    const statusEl = document.getElementById("status");
+
+    let port, reader;
+    let isPlaying = false;
+    let playhead = 0;
+    let tempo = 100;
+    const measures = 4;
+    let stepsPerMeasure = 16;
+    let totalSteps = measures * stepsPerMeasure;
+
+    let lastRightHand = false;
+    let lastLeftHand = false;
+    let lastLeftFoot = false;
+    let lastRightFoot = false;
+
+    // Track volumes (0–1)
+    const trackVolumes = [0.7, 0.8, 0.8, 0.8, 0.8];
+
+    // Per-track material: "Default", "Glass", "Wood", "Metal"
+    const trackMaterials = ["Default", "Default", "Default", "Default", "Default"];
+
+    const tracks = [
+      { name: "Melody", notes: [], locked: true },
+      { name: "Right Hand IMU", notes: [], locked: false },
+      { name: "Left Hand IMU", notes: [], locked: false },
+      { name: "Left Foot FSR", notes: [], locked: false },
+      { name: "Right Foot FSR", notes: [], locked: false }
+    ];
+
+    // ─── AUDIO ENGINE ───
+    let audioCtx = null;
+    let noiseBuffer = null;
+    let masterPanner = null;
+    let masterOutput = null; // all synths connect here → panner → destination
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        noiseBuffer = makeNoiseBuffer(audioCtx);
+        masterPanner = audioCtx.createStereoPanner();
+        masterPanner.pan.value = 0;
+        masterPanner.connect(audioCtx.destination);
+        masterOutput = masterPanner; // synths connect to this
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function makeNoiseBuffer(ctx) {
+      const sr = ctx.sampleRate;
+      const buf = ctx.createBuffer(1, sr * 0.3, sr);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      return buf;
+    }
+
+    // D pentatonic scale across 2 octaves for melody
+    const MELODY_NOTES = [
+      293.66, 329.63, 369.99, 440.00, 493.88,  // D4 E4 F#4 A4 B4
+      587.33, 659.25, 739.99, 880.00, 987.77    // D5 E5 F#5 A5 B5
+    ];
+
+    function getMelodyFreq(step) {
+      return MELODY_NOTES[step % MELODY_NOTES.length];
+    }
+
+    // All sound functions accept (ctx, dest, noiseBuf, t, step) for offline rendering
+
+    // ── Default melody: triangle wave synth
+    function synthMelodyDefault(ctx, dest, noiseBuf, t, step) {
+      const vol = trackVolumes[0] * 0.2;
+      const freq = getMelodyFreq(step);
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.connect(g); g.connect(dest);
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(freq, t);
+      o.frequency.setValueAtTime(freq * 0.98, t + 0.15);
+      g.gain.setValueAtTime(vol, t);
+      g.gain.setValueAtTime(vol * 0.7, t + 0.12);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+      o.start(t); o.stop(t + 0.25);
+      const o2 = ctx.createOscillator();
+      const g2 = ctx.createGain();
+      o2.connect(g2); g2.connect(dest);
+      o2.type = 'sine';
+      o2.frequency.setValueAtTime(freq * 2, t);
+      g2.gain.setValueAtTime(vol * 0.15, t);
+      g2.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+      o2.start(t); o2.stop(t + 0.15);
+    }
+
+    // ── Glass melody: bright shimmering harmonics, long airy decay
+    function synthMelodyGlass(ctx, dest, noiseBuf, t, step) {
+      const vol = trackVolumes[0] * 0.18;
+      const freq = getMelodyFreq(step);
+      // Fundamental
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.connect(g); g.connect(dest);
+      o.type = 'sine';
+      o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(vol, t);
+      g.gain.setValueAtTime(vol * 0.5, t + 0.2);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+      o.start(t); o.stop(t + 0.6);
+      // 2nd harmonic (octave)
+      const o2 = ctx.createOscillator();
+      const g2 = ctx.createGain();
+      o2.connect(g2); g2.connect(dest);
+      o2.type = 'sine';
+      o2.frequency.setValueAtTime(freq * 2, t);
+      g2.gain.setValueAtTime(vol * 0.4, t);
+      g2.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+      o2.start(t); o2.stop(t + 0.45);
+      // 3rd harmonic (shimmer)
+      const o3 = ctx.createOscillator();
+      const g3 = ctx.createGain();
+      o3.connect(g3); g3.connect(dest);
+      o3.type = 'sine';
+      o3.frequency.setValueAtTime(freq * 3.01, t); // slight detune for shimmer
+      g3.gain.setValueAtTime(vol * 0.15, t);
+      g3.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+      o3.start(t); o3.stop(t + 0.35);
+    }
+
+    // ── Wood melody: warm, short, muted — marimba-like
+    function synthMelodyWood(ctx, dest, noiseBuf, t, step) {
+      const vol = trackVolumes[0] * 0.25;
+      const freq = getMelodyFreq(step);
+      // Body — triangle wave, fast decay
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.connect(g); g.connect(dest);
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(freq, t);
+      o.frequency.exponentialRampToValueAtTime(freq * 0.98, t + 0.08);
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+      o.start(t); o.stop(t + 0.15);
+      // Attack click (wood knock)
+      const ns = ctx.createBufferSource();
+      ns.buffer = noiseBuf;
+      const bpf = ctx.createBiquadFilter();
+      bpf.type = 'bandpass'; bpf.frequency.value = freq * 1.5; bpf.Q.value = 5;
+      const ng = ctx.createGain();
+      ns.connect(bpf); bpf.connect(ng); ng.connect(dest);
+      ng.gain.setValueAtTime(vol * 0.5, t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.025);
+      ns.start(t); ns.stop(t + 0.03);
+      // Sub harmonic (warmth)
+      const o2 = ctx.createOscillator();
+      const g2 = ctx.createGain();
+      o2.connect(g2); g2.connect(dest);
+      o2.type = 'sine';
+      o2.frequency.setValueAtTime(freq * 0.5, t);
+      g2.gain.setValueAtTime(vol * 0.15, t);
+      g2.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+      o2.start(t); o2.stop(t + 0.1);
+    }
+
+    // ── Metal melody: harsh, ringing, inharmonic — bell/gong-like
+    function synthMelodyMetal(ctx, dest, noiseBuf, t, step) {
+      const vol = trackVolumes[0] * 0.15;
+      const freq = getMelodyFreq(step);
+      // Fundamental — square wave
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.connect(g); g.connect(dest);
+      o.type = 'square';
+      o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(vol, t);
+      g.gain.setValueAtTime(vol * 0.4, t + 0.15);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.7);
+      o.start(t); o.stop(t + 0.7);
+      // Inharmonic partial 1 (metallic ring)
+      const o2 = ctx.createOscillator();
+      const g2 = ctx.createGain();
+      o2.connect(g2); g2.connect(dest);
+      o2.type = 'sine';
+      o2.frequency.setValueAtTime(freq * 2.76, t); // non-integer ratio = metallic
+      g2.gain.setValueAtTime(vol * 0.3, t);
+      g2.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+      o2.start(t); o2.stop(t + 0.5);
+      // Inharmonic partial 2
+      const o3 = ctx.createOscillator();
+      const g3 = ctx.createGain();
+      o3.connect(g3); g3.connect(dest);
+      o3.type = 'sine';
+      o3.frequency.setValueAtTime(freq * 5.41, t); // another non-integer
+      g3.gain.setValueAtTime(vol * 0.12, t);
+      g3.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+      o3.start(t); o3.stop(t + 0.35);
+      // Attack clang
+      const o4 = ctx.createOscillator();
+      const g4 = ctx.createGain();
+      o4.connect(g4); g4.connect(dest);
+      o4.type = 'sawtooth';
+      o4.frequency.setValueAtTime(freq * 4, t);
+      o4.frequency.exponentialRampToValueAtTime(freq * 2, t + 0.02);
+      g4.gain.setValueAtTime(vol * 0.2, t);
+      g4.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+      o4.start(t); o4.stop(t + 0.04);
+    }
+
+    // ── Melody dispatcher: picks synth based on track material
+    const RFID_MELODY_MAP = {
+      "Glass": synthMelodyGlass,
+      "Wood":  synthMelodyWood,
+      "Metal": synthMelodyMetal
+    };
+
+    function synthMelody(ctx, dest, noiseBuf, t, step) {
+      const mat = trackMaterials[0];
+      if (mat !== "Default" && RFID_MELODY_MAP[mat]) {
+        RFID_MELODY_MAP[mat](ctx, dest, noiseBuf, t, step);
+      } else {
+        synthMelodyDefault(ctx, dest, noiseBuf, t, step);
+      }
+    }
+
+    // ── Default percussion synths ──
+
+    function synthSnareDefault(ctx, dest, noiseBuf, t) {
+      const vol = trackVolumes[1];
+      const ns = ctx.createBufferSource(); ns.buffer = noiseBuf;
+      const hpf = ctx.createBiquadFilter(); hpf.type = 'highpass'; hpf.frequency.value = 2000;
+      const ng = ctx.createGain();
+      ns.connect(hpf); hpf.connect(ng); ng.connect(dest);
+      ng.gain.setValueAtTime(vol * 0.25, t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+      ns.start(t); ns.stop(t + 0.15);
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.connect(g); g.connect(dest);
+      o.frequency.setValueAtTime(200, t);
+      o.frequency.exponentialRampToValueAtTime(120, t + 0.03);
+      g.gain.setValueAtTime(vol * 0.2, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+      o.start(t); o.stop(t + 0.05);
+    }
+
+    function synthHihatDefault(ctx, dest, noiseBuf, t) {
+      const vol = trackVolumes[2];
+      const ns = ctx.createBufferSource(); ns.buffer = noiseBuf;
+      const hpf = ctx.createBiquadFilter(); hpf.type = 'highpass'; hpf.frequency.value = 7000;
+      const bpf = ctx.createBiquadFilter(); bpf.type = 'bandpass'; bpf.frequency.value = 10000; bpf.Q.value = 1;
+      const g = ctx.createGain();
+      ns.connect(hpf); hpf.connect(bpf); bpf.connect(g); g.connect(dest);
+      g.gain.setValueAtTime(vol * 0.15, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+      ns.start(t); ns.stop(t + 0.08);
+    }
+
+    function synthKickDefault(ctx, dest, noiseBuf, t) {
+      const vol = trackVolumes[3];
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.connect(g); g.connect(dest);
+      o.frequency.setValueAtTime(160, t);
+      o.frequency.exponentialRampToValueAtTime(30, t + 0.12);
+      g.gain.setValueAtTime(vol * 0.45, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+      o.start(t); o.stop(t + 0.3);
+      const o2 = ctx.createOscillator();
+      const g2 = ctx.createGain();
+      o2.connect(g2); g2.connect(dest);
+      o2.frequency.setValueAtTime(800, t);
+      o2.frequency.exponentialRampToValueAtTime(200, t + 0.01);
+      g2.gain.setValueAtTime(vol * 0.15, t);
+      g2.gain.exponentialRampToValueAtTime(0.001, t + 0.02);
+      o2.start(t); o2.stop(t + 0.02);
+    }
+
+    function synthBassTomDefault(ctx, dest, noiseBuf, t) {
+      const vol = trackVolumes[4];
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.connect(g); g.connect(dest);
+      o.type = 'sine';
+      o.frequency.setValueAtTime(100, t);
+      o.frequency.exponentialRampToValueAtTime(50, t + 0.15);
+      g.gain.setValueAtTime(vol * 0.35, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+      o.start(t); o.stop(t + 0.25);
+      const o2 = ctx.createOscillator();
+      const g2 = ctx.createGain();
+      o2.connect(g2); g2.connect(dest);
+      o2.type = 'triangle';
+      o2.frequency.setValueAtTime(200, t);
+      o2.frequency.exponentialRampToValueAtTime(80, t + 0.08);
+      g2.gain.setValueAtTime(vol * 0.15, t);
+      g2.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+      o2.start(t); o2.stop(t + 0.1);
+    }
+
+    // ── Glass percussion: high bright tinks ──
+
+    function synthSnareGlass(ctx, dest, noiseBuf, t) {
+      const vol = trackVolumes[1] * 0.2;
+      [1800, 3600].forEach((f, i) => {
+        const o = ctx.createOscillator(); const g = ctx.createGain();
+        o.connect(g); g.connect(dest); o.type = 'sine';
+        o.frequency.setValueAtTime(f, t);
+        g.gain.setValueAtTime(vol / (i + 1), t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+        o.start(t); o.stop(t + 0.25);
+      });
+    }
+
+    function synthHihatGlass(ctx, dest, noiseBuf, t) {
+      const vol = trackVolumes[2] * 0.15;
+      const o = ctx.createOscillator(); const g = ctx.createGain();
+      o.connect(g); g.connect(dest); o.type = 'sine';
+      o.frequency.setValueAtTime(4200, t);
+      o.frequency.setValueAtTime(4000, t + 0.02);
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+      o.start(t); o.stop(t + 0.15);
+    }
+
+    function synthKickGlass(ctx, dest, noiseBuf, t) {
+      const vol = trackVolumes[3] * 0.25;
+      const o = ctx.createOscillator(); const g = ctx.createGain();
+      o.connect(g); g.connect(dest); o.type = 'sine';
+      o.frequency.setValueAtTime(800, t);
+      o.frequency.exponentialRampToValueAtTime(300, t + 0.08);
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+      o.start(t); o.stop(t + 0.4);
+      const o2 = ctx.createOscillator(); const g2 = ctx.createGain();
+      o2.connect(g2); g2.connect(dest); o2.type = 'sine';
+      o2.frequency.setValueAtTime(1600, t);
+      g2.gain.setValueAtTime(vol * 0.3, t);
+      g2.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+      o2.start(t); o2.stop(t + 0.3);
+    }
+
+    function synthBassTomGlass(ctx, dest, noiseBuf, t) {
+      const vol = trackVolumes[4] * 0.2;
+      const o = ctx.createOscillator(); const g = ctx.createGain();
+      o.connect(g); g.connect(dest); o.type = 'sine';
+      o.frequency.setValueAtTime(500, t);
+      o.frequency.exponentialRampToValueAtTime(200, t + 0.1);
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+      o.start(t); o.stop(t + 0.5);
+    }
+
+    // ── Wood percussion: muted thuds & knocks ──
+
+    function synthSnareWood(ctx, dest, noiseBuf, t) {
+      const vol = trackVolumes[1] * 0.3;
+      const o = ctx.createOscillator(); const g = ctx.createGain();
+      o.connect(g); g.connect(dest); o.type = 'triangle';
+      o.frequency.setValueAtTime(400, t);
+      o.frequency.exponentialRampToValueAtTime(180, t + 0.04);
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+      o.start(t); o.stop(t + 0.08);
+      const ns = ctx.createBufferSource(); ns.buffer = noiseBuf;
+      const bpf = ctx.createBiquadFilter(); bpf.type = 'bandpass'; bpf.frequency.value = 600; bpf.Q.value = 4;
+      const ng = ctx.createGain();
+      ns.connect(bpf); bpf.connect(ng); ng.connect(dest);
+      ng.gain.setValueAtTime(vol * 0.4, t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.03);
+      ns.start(t); ns.stop(t + 0.04);
+    }
+
+    function synthHihatWood(ctx, dest, noiseBuf, t) {
+      const vol = trackVolumes[2] * 0.25;
+      const ns = ctx.createBufferSource(); ns.buffer = noiseBuf;
+      const bpf = ctx.createBiquadFilter(); bpf.type = 'bandpass'; bpf.frequency.value = 1200; bpf.Q.value = 6;
+      const g = ctx.createGain();
+      ns.connect(bpf); bpf.connect(g); g.connect(dest);
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.025);
+      ns.start(t); ns.stop(t + 0.03);
+    }
+
+    function synthKickWood(ctx, dest, noiseBuf, t) {
+      const vol = trackVolumes[3] * 0.35;
+      const o = ctx.createOscillator(); const g = ctx.createGain();
+      o.connect(g); g.connect(dest); o.type = 'triangle';
+      o.frequency.setValueAtTime(120, t);
+      o.frequency.exponentialRampToValueAtTime(40, t + 0.08);
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+      o.start(t); o.stop(t + 0.12);
+    }
+
+    function synthBassTomWood(ctx, dest, noiseBuf, t) {
+      const vol = trackVolumes[4] * 0.3;
+      const o = ctx.createOscillator(); const g = ctx.createGain();
+      o.connect(g); g.connect(dest); o.type = 'triangle';
+      o.frequency.setValueAtTime(80, t);
+      o.frequency.exponentialRampToValueAtTime(35, t + 0.1);
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+      o.start(t); o.stop(t + 0.15);
+    }
+
+    // ── Metal percussion: clangs & crashes ──
+
+    function synthSnareMetal(ctx, dest, noiseBuf, t) {
+      const vol = trackVolumes[1] * 0.2;
+      [350, 967, 1650].forEach((f, i) => {
+        const o = ctx.createOscillator(); const g = ctx.createGain();
+        o.connect(g); g.connect(dest); o.type = i === 0 ? 'square' : 'sine';
+        o.frequency.setValueAtTime(f + Math.random() * 8, t);
+        g.gain.setValueAtTime(vol / (i * 0.4 + 1), t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+        o.start(t); o.stop(t + 0.3);
+      });
+    }
+
+    function synthHihatMetal(ctx, dest, noiseBuf, t) {
+      const vol = trackVolumes[2] * 0.12;
+      const ns = ctx.createBufferSource(); ns.buffer = noiseBuf;
+      const hpf = ctx.createBiquadFilter(); hpf.type = 'highpass'; hpf.frequency.value = 4000;
+      const g = ctx.createGain();
+      ns.connect(hpf); hpf.connect(g); g.connect(dest);
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+      ns.start(t); ns.stop(t + 0.25);
+      const o = ctx.createOscillator(); const g2 = ctx.createGain();
+      o.connect(g2); g2.connect(dest); o.type = 'square';
+      o.frequency.setValueAtTime(6500, t);
+      g2.gain.setValueAtTime(vol * 0.3, t);
+      g2.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+      o.start(t); o.stop(t + 0.15);
+    }
+
+    function synthKickMetal(ctx, dest, noiseBuf, t) {
+      const vol = trackVolumes[3] * 0.3;
+      const o = ctx.createOscillator(); const g = ctx.createGain();
+      o.connect(g); g.connect(dest); o.type = 'square';
+      o.frequency.setValueAtTime(200, t);
+      o.frequency.exponentialRampToValueAtTime(40, t + 0.1);
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+      o.start(t); o.stop(t + 0.4);
+      const o2 = ctx.createOscillator(); const g2 = ctx.createGain();
+      o2.connect(g2); g2.connect(dest); o2.type = 'sine';
+      o2.frequency.setValueAtTime(553, t);
+      g2.gain.setValueAtTime(vol * 0.2, t);
+      g2.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+      o2.start(t); o2.stop(t + 0.3);
+    }
+
+    function synthBassTomMetal(ctx, dest, noiseBuf, t) {
+      const vol = trackVolumes[4] * 0.25;
+      [80, 221, 440].forEach((f, i) => {
+        const o = ctx.createOscillator(); const g = ctx.createGain();
+        o.connect(g); g.connect(dest); o.type = i === 0 ? 'sine' : 'square';
+        o.frequency.setValueAtTime(f, t);
+        o.frequency.exponentialRampToValueAtTime(f * 0.5, t + 0.15);
+        g.gain.setValueAtTime(vol / (i + 1), t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.5 - i * 0.1);
+        o.start(t); o.stop(t + 0.5);
+      });
+    }
+
+    // ── Percussion dispatchers ──
+    const MATERIAL_PERC = {
+      "Glass": [synthSnareGlass, synthHihatGlass, synthKickGlass, synthBassTomGlass],
+      "Wood":  [synthSnareWood, synthHihatWood, synthKickWood, synthBassTomWood],
+      "Metal": [synthSnareMetal, synthHihatMetal, synthKickMetal, synthBassTomMetal]
+    };
+    const DEFAULT_PERC = [synthSnareDefault, synthHihatDefault, synthKickDefault, synthBassTomDefault];
+
+    function synthSnare(ctx, dest, noiseBuf, t) {
+      const m = MATERIAL_PERC[trackMaterials[1]];
+      (m ? m[0] : DEFAULT_PERC[0])(ctx, dest, noiseBuf, t);
+    }
+    function synthHihat(ctx, dest, noiseBuf, t) {
+      const m = MATERIAL_PERC[trackMaterials[2]];
+      (m ? m[1] : DEFAULT_PERC[1])(ctx, dest, noiseBuf, t);
+    }
+    function synthKick(ctx, dest, noiseBuf, t) {
+      const m = MATERIAL_PERC[trackMaterials[3]];
+      (m ? m[2] : DEFAULT_PERC[2])(ctx, dest, noiseBuf, t);
+    }
+    function synthBassTom(ctx, dest, noiseBuf, t) {
+      const m = MATERIAL_PERC[trackMaterials[4]];
+      (m ? m[3] : DEFAULT_PERC[3])(ctx, dest, noiseBuf, t);
+    }
+
+    const SYNTH_FNS = [synthMelody, synthSnare, synthHihat, synthKick, synthBassTom];
+
+    // Real-time playback wrappers
+    function playTrackSound(trackIndex, step) {
+      SYNTH_FNS[trackIndex](audioCtx, masterOutput, noiseBuffer, audioCtx.currentTime, step);
+    }
+
+    // ─── RFID SOUND MAP ───
+    // Map RFID UIDs to instrument sounds.
+    // "file" is a placeholder path — replace with real .mp3/.wav files to use samples.
+    // While no file is loaded, the synth fallback plays instead.
+    const RFID_SOUNDS = {
+      "04:81:E5:01:E0:49:03": {
+        name: "Glass",
+        color: "#88ddff",
+        file: "sounds/glass.mp3",       // ← replace with your audio file
+        sample: null,                    // loaded AudioBuffer (null = use synth)
+        synth: playGlassSound
+      },
+      "04:31:8D:01:A9:07:16": {
+        name: "Wood",
+        color: "#c8a050",
+        file: "sounds/wood.mp3",         // ← replace with your audio file
+        sample: null,
+        synth: playWoodSound
+      },
+      "04:31:9C:01:43:07:16": {
+        name: "Metal",
+        color: "#ccccee",
+        file: "sounds/metal.mp3",        // ← replace with your audio file
+        sample: null,
+        synth: playMetalSound
+      }
+    };
+
+    let activeRfidSound = null; // currently active RFID instrument
+
+    // ── Glass: bright shimmery tone (high sine + harmonics with fast decay)
+    function playGlassSound(ctx, dest) {
+      const t = ctx.currentTime;
+      const freqs = [1200, 2400, 3600];
+      freqs.forEach((f, i) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.connect(g); g.connect(dest);
+        o.type = 'sine';
+        o.frequency.setValueAtTime(f, t);
+        o.frequency.exponentialRampToValueAtTime(f * 0.95, t + 0.3);
+        const vol = 0.12 / (i + 1);
+        g.gain.setValueAtTime(vol, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.6 - i * 0.1);
+        o.start(t); o.stop(t + 0.6);
+      });
+    }
+
+    // ── Wood: warm short thud (low triangle + noise burst)
+    function playWoodSound(ctx, dest) {
+      const t = ctx.currentTime;
+      // Body
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.connect(g); g.connect(dest);
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(300, t);
+      o.frequency.exponentialRampToValueAtTime(120, t + 0.06);
+      g.gain.setValueAtTime(0.25, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+      o.start(t); o.stop(t + 0.12);
+      // Click
+      const ns = ctx.createBufferSource();
+      ns.buffer = noiseBuffer || makeNoiseBuffer(ctx);
+      const bpf = ctx.createBiquadFilter();
+      bpf.type = 'bandpass'; bpf.frequency.value = 800; bpf.Q.value = 3;
+      const ng = ctx.createGain();
+      ns.connect(bpf); bpf.connect(ng); ng.connect(dest);
+      ng.gain.setValueAtTime(0.2, t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+      ns.start(t); ns.stop(t + 0.05);
+    }
+
+    // ── Metal: harsh resonant clang (square wave + detuned harmonics, long decay)
+    function playMetalSound(ctx, dest) {
+      const t = ctx.currentTime;
+      const freqs = [440, 587, 880, 1320];
+      freqs.forEach((f, i) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.connect(g); g.connect(dest);
+        o.type = i === 0 ? 'square' : 'sine';
+        o.frequency.setValueAtTime(f + (Math.random() - 0.5) * 10, t); // slight detune
+        const vol = 0.08 / (i * 0.5 + 1);
+        g.gain.setValueAtTime(vol, t);
+        g.gain.setValueAtTime(vol * 0.6, t + 0.15);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.8 - i * 0.1);
+        o.start(t); o.stop(t + 0.8);
+      });
+    }
+
+    // Play the RFID-mapped sound (sample if loaded, otherwise synth)
+    function playRfidSound(uid) {
+      const sound = RFID_SOUNDS[uid];
+      if (!sound) return;
+      ensureAudio();
+      if (sound.sample) {
+        const src = audioCtx.createBufferSource();
+        src.buffer = sound.sample;
+        src.connect(masterOutput);
+        src.start();
+      } else {
+        sound.synth(audioCtx, masterOutput);
+      }
+    }
+
+    // Try to load audio files (optional — works only via localhost)
+    function tryLoadRfidSamples() {
+      Object.values(RFID_SOUNDS).forEach(async (sound) => {
+        try {
+          const resp = await fetch(sound.file);
+          if (!resp.ok) return;
+          const buf = await resp.arrayBuffer();
+          ensureAudio();
+          sound.sample = await audioCtx.decodeAudioData(buf);
+          console.log(`[RFID] Loaded sample: ${sound.name} (${sound.file})`);
+        } catch (e) {
+          console.log(`[RFID] No sample for ${sound.name}, using synth fallback`);
+        }
+      });
+    }
+
+    // ─── WAV DOWNLOAD ───
+    function getStepDuration() {
+      return timeSigEl.value === '4/4' ? 60 / tempo / 4 : 60 / tempo / 3;
+    }
+
+    async function renderAndDownload() {
+      const btn = document.getElementById('downloadBtn');
+      btn.textContent = '⏳ Rendering...';
+      btn.disabled = true;
+
+      // Allow UI to update
+      await new Promise(r => setTimeout(r, 50));
+
+      try {
+        const stepDur = getStepDuration();
+        const totalDuration = totalSteps * stepDur + 0.5; // +0.5s tail for decay
+        const sampleRate = 44100;
+        const offCtx = new OfflineAudioContext(2, Math.ceil(totalDuration * sampleRate), sampleRate);
+        const offNoise = makeNoiseBuffer(offCtx);
+        const offPanner = offCtx.createStereoPanner();
+        offPanner.pan.value = masterPanner ? masterPanner.pan.value : 0;
+        offPanner.connect(offCtx.destination);
+
+        // Schedule every active cell
+        for (let step = 0; step < totalSteps; step++) {
+          const t = step * stepDur;
+          for (let tr = 0; tr < tracks.length; tr++) {
+            if (tracks[tr].notes[step]) {
+              SYNTH_FNS[tr](offCtx, offPanner, offNoise, t, step);
+            }
+          }
+        }
+
+        // Render
+        const rendered = await offCtx.startRendering();
+
+        // Encode WAV
+        const wavBlob = audioBufferToWav(rendered);
+        const url = URL.createObjectURL(wavBlob);
+
+        // Trigger download
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'motionbox-track.wav';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+
+        btn.textContent = '✓ Downloaded!';
+        setTimeout(() => { btn.textContent = '⬇ Download as WAV'; btn.disabled = false; }, 2000);
+      } catch (err) {
+        console.error('Download error:', err);
+        btn.textContent = '✗ Error';
+        setTimeout(() => { btn.textContent = '⬇ Download as WAV'; btn.disabled = false; }, 2000);
+      }
+    }
+
+    function audioBufferToWav(buffer) {
+      const numCh = buffer.numberOfChannels;
+      const sr = buffer.sampleRate;
+      const len = buffer.length;
+      const bytesPerSample = 2; // 16-bit
+      const blockAlign = numCh * bytesPerSample;
+      const dataSize = len * blockAlign;
+      const headerSize = 44;
+      const arrayBuf = new ArrayBuffer(headerSize + dataSize);
+      const view = new DataView(arrayBuf);
+
+      // RIFF header
+      writeString(view, 0, 'RIFF');
+      view.setUint32(4, 36 + dataSize, true);
+      writeString(view, 8, 'WAVE');
+      writeString(view, 12, 'fmt ');
+      view.setUint32(16, 16, true);           // chunk size
+      view.setUint16(20, 1, true);            // PCM
+      view.setUint16(22, numCh, true);
+      view.setUint32(24, sr, true);
+      view.setUint32(28, sr * blockAlign, true);
+      view.setUint16(32, blockAlign, true);
+      view.setUint16(34, 16, true);           // bits per sample
+      writeString(view, 36, 'data');
+      view.setUint32(40, dataSize, true);
+
+      // Interleave channels and write samples
+      const channels = [];
+      for (let ch = 0; ch < numCh; ch++) channels.push(buffer.getChannelData(ch));
+
+      let offset = 44;
+      for (let i = 0; i < len; i++) {
+        for (let ch = 0; ch < numCh; ch++) {
+          let sample = channels[ch][i];
+          sample = Math.max(-1, Math.min(1, sample));
+          view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7FFF, true);
+          offset += 2;
+        }
+      }
+
+      return new Blob([arrayBuf], { type: 'audio/wav' });
+    }
+
+    function writeString(view, offset, str) {
+      for (let i = 0; i < str.length; i++) {
+        view.setUint8(offset + i, str.charCodeAt(i));
+      }
+    }
+
+    // ─── GRID ───
+    function resetTracks({ keepMelody = true } = {}) {
+      totalSteps = measures * stepsPerMeasure;
+      tracks.forEach((track, index) => {
+        if (index === 0 && keepMelody && track.notes.length === totalSteps) return;
+        track.notes = Array(totalSteps).fill(false);
+      });
+    }
+
+    function renderGrid() {
+      gridEl.innerHTML = "";
+      binaryGridEl.innerHTML = "";
+      document.documentElement.style.setProperty("--steps", totalSteps);
+
+      tracks.forEach((track, trackIndex) => {
+        const row = document.createElement("div");
+        row.className = "track";
+
+        const label = document.createElement("div");
+        label.className = "track-label";
+        if (track.locked) label.classList.add("locked-label");
+        label.textContent = track.locked ? `${track.name} 🔒` : track.name;
+        row.appendChild(label);
+
+        // Material dropdown
+        const sel = document.createElement("select");
+        sel.className = "track-material";
+        ["Default", "Glass", "Wood", "Metal"].forEach(mat => {
+          const opt = document.createElement("option");
+          opt.value = mat;
+          opt.textContent = mat;
+          if (trackMaterials[trackIndex] === mat) opt.selected = true;
+          sel.appendChild(opt);
+        });
+        sel.onchange = () => {
+          trackMaterials[trackIndex] = sel.value;
+          ensureAudio();
+          // Preview the sound
+          playTrackSound(trackIndex, 0);
+        };
+        row.appendChild(sel);
+
+        for (let step = 0; step < totalSteps; step++) {
+          const cell = document.createElement("div");
+          cell.className = "cell";
+          if (track.locked) cell.classList.add("locked");
+          if (step % stepsPerMeasure === 0) cell.classList.add("measure-start");
+          if (track.notes[step]) {
+            cell.classList.add("active");
+            cell.classList.add(`track-${trackIndex}`);
+          }
+          if (step === playhead) cell.classList.add("playhead");
+
+          cell.onclick = () => {
+            if (track.locked) return;
+            ensureAudio();
+            track.notes[step] = !track.notes[step];
+            if (track.notes[step]) playTrackSound(trackIndex, step);
+            renderGrid();
+          };
+
+          row.appendChild(cell);
+        }
+
+        // Clear button at end of row
+        if (!track.locked) {
+          const clearBtn = document.createElement("button");
+          clearBtn.className = "clear-track-btn";
+          clearBtn.textContent = "✕";
+          clearBtn.title = `Clear ${track.name}`;
+          clearBtn.onclick = (e) => {
+            e.stopPropagation();
+            tracks[trackIndex].notes = Array(totalSteps).fill(false);
+            renderGrid();
+          };
+          row.appendChild(clearBtn);
+        } else {
+          const placeholder = document.createElement("div");
+          placeholder.className = "clear-track-placeholder";
+          row.appendChild(placeholder);
+        }
+
+        gridEl.appendChild(row);
+      });
+
+      renderBinaryGrid();
+    }
+
+    function renderBinaryGrid() {
+      tracks.forEach(track => {
+        const row = document.createElement("div");
+        row.className = "bottom-binary";
+
+        const label = document.createElement("div");
+        label.className = "binary-label";
+        label.textContent = track.locked ? `${track.name} 🔒` : track.name;
+        row.appendChild(label);
+
+        for (let step = 0; step < totalSteps; step++) {
+          const box = document.createElement("div");
+          box.className = "binary-cell";
+          box.textContent = track.notes[step] ? "1" : "0";
+          if (track.notes[step]) box.classList.add("on");
+          row.appendChild(box);
+        }
+        binaryGridEl.appendChild(row);
+      });
+    }
+
+    // ─── TIME SIGNATURE ───
+    function updateTimeSignature() {
+      stepsPerMeasure = timeSigEl.value === "4/4" ? 16 : 12;
+      playhead = 0;
+      resetTracks({ keepMelody: false });
+      renderGrid();
+    }
+
+    // ─── SENSOR INPUT ───
+    function addNote(trackIndex) {
+      if (tracks[trackIndex].locked) return;
+      const step = playhead % totalSteps;
+      tracks[trackIndex].notes[step] = true;
+      ensureAudio();
+      playTrackSound(trackIndex, step);
+      renderGrid();
+    }
+
+    // ─── MELODY ───
+    function loadMelodyPattern(patternArray) {
+      for (let i = 0; i < totalSteps; i++) {
+        tracks[0].notes[i] = patternArray[i] || false;
+      }
+      renderGrid();
+    }
+
+    function loadDemoMelody() {
+      const pattern = Array(totalSteps).fill(false);
+      if (timeSigEl.value === "4/4") {
+        [0, 4, 8, 12, 18, 22, 28, 32, 36, 40, 48, 56, 60].forEach(s => {
+          if (s < totalSteps) pattern[s] = true;
+        });
+      } else {
+        [0, 3, 6, 9, 14, 18, 21, 24, 30, 33, 39, 42].forEach(s => {
+          if (s < totalSteps) pattern[s] = true;
+        });
+      }
+      loadMelodyPattern(pattern);
+    }
+
+    // ─── MOTION HANDLER ───
+    function handleMotion(data) {
+      if (!data.leftHand || !data.rightHand || !data.leftFoot || !data.rightFoot) return;
+
+      const leftHandActive = data.leftHand.swing === 1 || data.leftHand.shake === 1;
+      const rightHandActive = data.rightHand.swing === 1 || data.rightHand.shake === 1;
+      const leftFootPressed = data.leftFoot.pressed === 1;
+      const rightFootPressed = data.rightFoot.pressed === 1;
+
+      if (rightHandActive && !lastRightHand) addNote(1);
+      if (leftHandActive && !lastLeftHand) addNote(2);
+      if (leftFootPressed && !lastLeftFoot) addNote(3);
+      if (rightFootPressed && !lastRightFoot) addNote(4);
+
+      lastRightHand = rightHandActive;
+      lastLeftHand = leftHandActive;
+      lastLeftFoot = leftFootPressed;
+      lastRightFoot = rightFootPressed;
+
+      statusEl.textContent =
+        `Left IMU: ${data.leftHand.connected}\n` +
+        `Right IMU: ${data.rightHand.connected}\n` +
+        `L hand motion: ${data.leftHand.motion.toFixed(1)}\n` +
+        `R hand motion: ${data.rightHand.motion.toFixed(1)}\n` +
+        `L FSR: ${data.leftFoot.value}\n` +
+        `R FSR: ${data.rightFoot.value}\n` +
+        `RFID: ${data.rfid && data.rfid.detected ? '🟢 ' + (RFID_SOUNDS[data.rfid.uid] ? RFID_SOUNDS[data.rfid.uid].name + ' — ' : '') + data.rfid.uid : '⚫ no card'}`;
+    }
+
+    // ─── SERIAL ───
+    async function connectSerial() {
+      try {
+        port = await navigator.serial.requestPort();
+        await port.open({ baudRate: 115200 });
+        const decoder = new TextDecoderStream();
+        port.readable.pipeTo(decoder.writable);
+        reader = decoder.readable.getReader();
+        statusEl.textContent = "Connected. Waiting for motion data...";
+        let buffer = "";
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += value;
+          const lines = buffer.split("\n");
+          buffer = lines.pop();
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed) continue;
+            try {
+              const data = JSON.parse(trimmed);
+              if (data.system === "start") {
+                statusEl.textContent = `System started\nLeft IMU: ${data.leftIMU}\nRight IMU: ${data.rightIMU}`;
+                continue;
+              }
+              // ─── RFID DETECTED ───
+              if (data.rfid && data.rfid.detected === 1 && data.rfid.uid) {
+                const uid = data.rfid.uid;
+                const timeStr = new Date().toLocaleTimeString();
+                const mapped = RFID_SOUNDS[uid];
+                const soundName = mapped ? mapped.name : 'Unknown';
+                const soundColor = mapped ? mapped.color : '#ff6bff';
+
+                // Only show banner if this is a new scan (not repeated)
+                if (uid !== window._lastShownRfid) {
+                  window._lastShownRfid = uid;
+                  activeRfidSound = mapped || null;
+
+                  // Set all tracks to this material
+                  if (mapped) {
+                    for (let i = 0; i < trackMaterials.length; i++) trackMaterials[i] = mapped.name;
+                    renderGrid(); // update dropdowns
+                  }
+
+                  // Play the mapped sound
+                  if (mapped) playRfidSound(uid);
+
+                  console.log(`%c[RFID] ${soundName} tag scanned!`, `color:${soundColor};font-weight:bold`);
+                  console.log(`%c  UID:  ${uid}`, `color:${soundColor}`);
+
+                  // Show slide-down banner
+                  const banner = document.getElementById('rfidBanner');
+                  document.getElementById('rfidBannerUID').textContent = uid;
+                  document.getElementById('rfidBannerType').textContent = soundName;
+                  banner.style.borderColor = soundColor;
+                  banner.style.boxShadow = `0 0 30px ${soundColor}66`;
+                  document.getElementById('rfidBannerUID').style.color = soundColor;
+                  banner.classList.add('show');
+                  setTimeout(() => banner.classList.remove('show'), 3000);
+
+                  // Update persistent panel box
+                  document.getElementById('rfidUID').textContent = uid;
+                  document.getElementById('rfidUID').style.color = soundColor;
+                  document.getElementById('rfidMeta').innerHTML =
+                    `<span style="color:${soundColor};font-size:12px;font-weight:600">${soundName}</span>` +
+                    `<span style="color:#887aa0;font-size:11px"> &middot; ${timeStr}</span>`;
+
+                  // Add to log history
+                  const log = document.getElementById('rfidLog');
+                  const entry = document.createElement('div');
+                  entry.innerHTML = `<span style="color:${soundColor}">${soundName}</span> ${timeStr}  ${uid}`;
+                  log.insertBefore(entry, log.firstChild);
+                  if (log.children.length > 10) log.removeChild(log.lastChild);
+                }
+              } else if (data.rfid && data.rfid.detected === 0) {
+                window._lastShownRfid = null;
+              }
+
+              // Always process motion data (RFID is in the same JSON)
+              handleMotion(data);
+            } catch (err) {}
+          }
+        }
+      } catch (err) {
+        statusEl.textContent = "Connection failed: " + err.message;
+      }
+    }
+
+    // ─── PLAYBACK ───
+    function playLoop() {
+      if (!isPlaying) return;
+      ensureAudio();
+
+      // Play sounds for all active cells at current playhead
+      for (let tr = 0; tr < tracks.length; tr++) {
+        if (tracks[tr].notes[playhead]) {
+          playTrackSound(tr, playhead);
+        }
+      }
+
+      playhead = (playhead + 1) % totalSteps;
+      renderGrid();
+
+      const stepDuration = timeSigEl.value === "4/4"
+        ? 60000 / tempo / 4
+        : 60000 / tempo / 3;
+
+      setTimeout(playLoop, stepDuration);
+    }
+
+    // ─── EVENT LISTENERS ───
+    connectBtn.onclick = connectSerial;
+
+    playBtn.onclick = () => {
+      ensureAudio();
+      isPlaying = !isPlaying;
+      playBtn.textContent = isPlaying ? "⏸ Pause" : "▶ Play / Pause";
+      if (isPlaying) playLoop();
+    };
+
+    clearBtn.onclick = () => {
+      for (let i = 1; i < tracks.length; i++) {
+        tracks[i].notes = Array(totalSteps).fill(false);
+      }
+      renderGrid();
+    };
+
+    demoMelodyBtn.onclick = loadDemoMelody;
+    document.getElementById('downloadBtn').onclick = () => { ensureAudio(); renderAndDownload(); };
+    timeSigEl.onchange = updateTimeSignature;
+
+    tempoEl.oninput = () => {
+      tempo = Number(tempoEl.value);
+      tempoValueEl.textContent = tempo;
+    };
+
+    // Volume sliders
+    document.querySelectorAll('.volume-group input').forEach(slider => {
+      slider.oninput = function() {
+        const tr = +this.dataset.track;
+        trackVolumes[tr] = this.value / 100;
+        document.getElementById(`vol${tr}`).textContent = this.value;
+      };
+    });
+
+    // Panner slider
+    document.getElementById('panSlider').oninput = function() {
+      const val = +this.value;
+      ensureAudio();
+      masterPanner.pan.value = val / 100; // -1 to +1
+      const label = document.getElementById('panLabel');
+      if (val === 0) label.textContent = 'Center';
+      else if (val < 0) label.textContent = `← ${Math.abs(val)}% Left`;
+      else label.textContent = `${val}% Right →`;
+    };
+
+    // ─── INIT ───
+    resetTracks({ keepMelody: false });
+    loadDemoMelody();
+    renderGrid();
+    tryLoadRfidSamples();
+  </script>
+</body>
+</html>
